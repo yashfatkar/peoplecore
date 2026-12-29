@@ -1,0 +1,112 @@
+{
+  "about": "Made-up example. 28 of 30 days are paid; 2 hours of overtime at 187.50 an hour × 1.5.",
+  "input": {
+    "rules": {
+      "dayDivisor": "calendar",
+      "overtimeRate": "1.5",
+      "overtimeAfterMinutes": 30,
+      "maxOvertimeMinutesPerDay": 240,
+      "hoursPerDay": "8",
+      "rounding": "0.01"
+    },
+    "components": [
+      {
+        "name": "House rent allowance",
+        "kind": "earning",
+        "method": "percent_of_basic",
+        "value": "40.00",
+        "maxAmount": null
+      },
+      {
+        "name": "Travel allowance",
+        "kind": "earning",
+        "method": "fixed",
+        "value": "1600.00",
+        "maxAmount": null
+      },
+      {
+        "name": "Provident fund",
+        "kind": "deduction",
+        "method": "percent_of_basic",
+        "value": "12.00",
+        "maxAmount": "1800.00"
+      },
+      {
+        "name": "Health cover",
+        "kind": "deduction",
+        "method": "fixed",
+        "value": "500.00",
+        "maxAmount": null
+      }
+    ],
+    "employees": [
+      {
+        "id": "example",
+        "code": "E100",
+        "name": "Example Person",
+        "basic": "30000.00",
+        "calendarDays": 30,
+        "employedCalendarDays": 30,
+        "workingDays": 20,
+        "employedWorkingDays": 20,
+        "unpaidDays": "2",
+        "overtimeMinutes": 120,
+        "adjustments": []
+      }
+    ]
+  },
+  "output": {
+    "payslips": [
+      {
+        "employeeId": "example",
+        "gross": "41255.83",
+        "deductions": "2300.00",
+        "net": "38955.83",
+        "lines": [
+          {
+            "name": "Basic pay",
+            "kind": "earning",
+            "amount": "28000.00",
+            "how": "30000.00 × 28 of 30 days"
+          },
+          {
+            "name": "House rent allowance",
+            "kind": "earning",
+            "amount": "11200.00",
+            "how": "40% of basic pay 28000.00"
+          },
+          {
+            "name": "Travel allowance",
+            "kind": "earning",
+            "amount": "1493.33",
+            "how": "1600.00 × 28 of 30 days"
+          },
+          {
+            "name": "Provident fund",
+            "kind": "deduction",
+            "amount": "1800.00",
+            "how": "12% of basic pay 28000.00, limited to 1800.00"
+          },
+          {
+            "name": "Health cover",
+            "kind": "deduction",
+            "amount": "500.00",
+            "how": "fixed amount each month"
+          },
+          {
+            "name": "Overtime",
+            "kind": "earning",
+            "amount": "562.50",
+            "how": "2 h 0 min × 187.50 an hour × 1.5"
+          }
+        ],
+        "facts": {
+          "paidDays": "28",
+          "monthDays": 30,
+          "unpaidDays": "2",
+          "overtimeMinutes": 120
+        }
+      }
+    ]
+  }
+}

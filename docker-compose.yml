@@ -1,0 +1,58 @@
+name: peoplecore
+x-api: &api
+  build: { context: ., dockerfile: api/Dockerfile }
+  image: peoplecore-api
+  restart: unless-stopped
+  networks: [private]
+  mem_limit: 512m
+  environment: &api-env
+    DATABASE_URL: postgres://peoplecore:${POSTGRES_PASSWORD}@db:5432/peoplecore
+    REDIS_URL: redis://redis:6379
+    INTELLIGENCE_URL: http://intelligence:8000
+    JWT_SECRET: ${JWT_SECRET}
+    DOCUMENT_KEY: ${DOCUMENT_KEY}
+    INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+    DEMO_SEED: ${DEMO_SEED:-false}
+    AI_ENABLED: ${AI_ENABLED:-true}
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment: { POSTGRES_USER: peoplecore, POSTGRES_DB: peoplecore, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}" }
+    volumes: [db-data:/var/lib/postgresql/data]
+    networks: [private]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U peoplecore], interval: 5s, timeout: 3s, retries: 20 }
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy allkeys-lru
+    networks: [private]
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 5s, timeout: 3s, retries: 20 }
+  intelligence:
+    build: { context: ., dockerfile: intelligence/Dockerfile }
+    restart: unless-stopped
+    environment: { NODE_ENV: production, INTERNAL_TOKEN: "${INTERNAL_TOKEN}", AI_PROVIDER: "${AI_PROVIDER:-built-in}", AI_BASE_URL: "${AI_BASE_URL:-}", AI_API_KEY: "${AI_API_KEY:-}", AI_MODEL: "${AI_MODEL:-}" }
+    networks: [private, outside]
+    mem_limit: 512m
+    healthcheck: { test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"], interval: 5s, timeout: 3s, retries: 20 }
+  api:
+    <<: *api
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy }, intelligence: { condition: service_healthy } }
+    healthcheck: { test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 5s, timeout: 4s, retries: 30 }
+  worker:
+    <<: *api
+    command: [node, dist/worker.js]
+    depends_on: { api: { condition: service_healthy } }
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    restart: unless-stopped
+    ports: ["127.0.0.1:${WEB_PORT:-3007}:3000"]
+    networks: [private, outside]
+    mem_limit: 512m
+    depends_on: { api: { condition: service_healthy } }
+    healthcheck: { test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"], interval: 5s, timeout: 4s, retries: 20 }
+networks:
+  private: { internal: true }
+  outside:
+volumes:
+  db-data:

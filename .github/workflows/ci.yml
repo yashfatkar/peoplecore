@@ -1,0 +1,58 @@
+name: Checks
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: peoplecore, POSTGRES_PASSWORD: peoplecore, POSTGRES_DB: peoplecore_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U peoplecore" --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Python service
+        working-directory: intelligence
+        run: |
+          pip install -r requirements-dev.txt
+          ruff check .
+          python -m pytest -q
+          nohup uvicorn app.main:app --port 8000 &
+      - name: API
+        working-directory: api
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Website
+        working-directory: web
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+          npm run typecheck
+          npm test
+  whole-app:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cp .env.example .env && docker compose up --build -d --wait
+      - name: Browser test
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - if: failure()
+        run: docker compose logs --tail 100

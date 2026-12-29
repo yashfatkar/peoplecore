@@ -1,0 +1,16 @@
+# Render "Blueprint": puts the whole app online as one free web service.
+services:
+  - type: web
+    name: peoplecore
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /login
+    envVars:
+      - { key: DATABASE_URL, sync: false } # paste your database's Internal Database URL
+      - { key: DB_SCHEMA, value: peoplecore } # own area, so the database can be shared with other projects
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: DOCUMENT_KEY, generateValue: true }
+      - { key: INTERNAL_TOKEN, generateValue: true }
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: DEMO_SEED, value: "true" }
